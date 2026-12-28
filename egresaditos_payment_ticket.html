@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Comprobante de Pago - DMS Sublimaciones</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f2f2f2;
+            margin: 0;
+            padding: 20px;
+            color: #111;
+        }
+
+        .acciones {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            padding: 11px 20px;
+            background: #1266f1;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 15px;
+        }
+
+        .ticket {
+            width: 450px;
+            max-width: 100%;
+            margin: auto;
+            background: white;
+            padding: 25px;
+            border: 1px solid #ccc;
+            border-radius: 10px;
+        }
+
+        .header {
+            text-align: center;
+            border-bottom: 2px solid #000;
+            padding-bottom: 18px;
+            margin-bottom: 20px;
+        }
+
+        .logo {
+            max-width: 120px;
+            margin-bottom: 8px;
+        }
+
+        .header h2 {
+            margin: 5px 0;
+            font-size: 25px;
+        }
+
+        .header p {
+            margin: 4px 0;
+            font-size: 13px;
+        }
+
+        .alumno-box {
+            margin-bottom: 18px;
+            padding: 12px;
+            border: 1px solid #aaa;
+            border-radius: 7px;
+            text-align: center;
+        }
+
+        .alumno-titulo {
+            font-size: 12px;
+            color: #555;
+            margin-bottom: 5px;
+        }
+
+        .alumno-nombre {
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .fila {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            padding: 10px 0;
+            border-bottom: 1px dashed #aaa;
+            font-size: 14px;
+        }
+
+        .fila span:last-child {
+            text-align: right;
+            font-weight: bold;
+        }
+
+        .concepto {
+            margin-top: 18px;
+            padding: 13px;
+            text-align: center;
+            border: 1px solid #aaa;
+            border-radius: 7px;
+        }
+
+        .concepto-titulo {
+            font-size: 12px;
+            color: #555;
+        }
+
+        .concepto-valor {
+            font-size: 19px;
+            font-weight: bold;
+            margin-top: 6px;
+            text-transform: uppercase;
+        }
+
+        .pago {
+            margin: 20px 0;
+            padding: 17px;
+            text-align: center;
+            background: #f2f2f2;
+            border: 2px solid #222;
+            border-radius: 8px;
+        }
+
+        .pago small {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 13px;
+        }
+
+        .pago strong {
+            font-size: 28px;
+        }
+
+        .resumen {
+            margin-top: 15px;
+        }
+
+        .resumen-titulo {
+            font-size: 13px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .saldo {
+            margin-top: 8px;
+            padding-top: 12px;
+            border-top: 2px solid #000;
+            border-bottom: none;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .gracias {
+            text-align: center;
+            margin-top: 25px;
+            padding-top: 15px;
+            border-top: 1px solid #aaa;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        @media print {
+            body {
+                background: white;
+                padding: 0;
+            }
+
+            .acciones {
+                display: none;
+            }
+
+            .ticket {
+                border: none;
+                border-radius: 0;
+                width: 100%;
+                max-width: 450px;
+                padding: 5px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="acciones">
+    <button class="btn" onclick="window.print()">
+        🖨 Imprimir comprobante
+    </button>
+</div>
+
+<div class="ticket">
+
+    <!-- ENCABEZADO -->
+
+    <div class="header">
+
+        <img
+            src="{{ url_for('static', filename='logo.png') }}"
+            class="logo"
+            alt="DMS Sublimaciones"
+        >
+
+        <h2>DMS Sublimaciones</h2>
+
+        <p>COMPROBANTE DE PAGO</p>
+
+        {% if order %}
+            <p>Pedido <b>{{ order.code }}</b></p>
+        {% endif %}
+
+    </div>
+
+    <!-- ALUMNO -->
+
+    <div class="alumno-box">
+
+        <div class="alumno-titulo">
+            ALUMNO
+        </div>
+
+        <div class="alumno-nombre">
+            {{ student.student_name or '-' }}
+        </div>
+
+    </div>
+
+    <!-- FECHA -->
+
+    <div class="fila">
+
+        <span>Fecha de pago</span>
+
+        <span>
+            {{ payment.payment_date or '-' }}
+        </span>
+
+    </div>
+
+    <!-- FORMA DE PAGO -->
+
+    <div class="fila">
+
+        <span>Forma de pago</span>
+
+        <span>
+            {{ payment.payment_method or '-' }}
+        </span>
+
+    </div>
+
+    <!-- CONCEPTO -->
+
+    <div class="concepto">
+
+        <div class="concepto-titulo">
+            CONCEPTO DEL PAGO
+        </div>
+
+        <div class="concepto-valor">
+
+            {% if payment.payment_type in ['reservation', 'Reservation', 'reserva', 'Reserva'] %}
+
+                RESERVA
+
+            {% elif payment.installment_number %}
+
+                CUOTA N° {{ payment.installment_number }}
+
+            {% elif payment.payment_type in ['installment', 'Installment', 'cuota', 'Cuota'] %}
+
+                CUOTA
+
+            {% else %}
+
+                {{ payment.payment_type or 'PAGO' }}
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+    <!-- PAGO REALIZADO -->
+
+    <div class="pago">
+
+        <small>PAGO REALIZADO</small>
+
+        <strong>
+            ${{ "%.2f"|format(payment.amount|float) }}
+        </strong>
+
+    </div>
+
+    <!-- RESUMEN -->
+
+    <div class="resumen">
+
+        <div class="resumen-titulo">
+            RESUMEN DEL ALUMNO
+        </div>
+
+        <div class="fila">
+
+            <span>Total del alumno</span>
+
+            <span>
+                ${{ "%.2f"|format(student.final_price|float) }}
+            </span>
+
+        </div>
+
+        <div class="fila">
+
+            <span>Total pagado</span>
+
+            <span>
+                ${{ "%.2f"|format(total_paid_student|float) }}
+            </span>
+
+        </div>
+
+        <div class="fila saldo">
+
+            <span>Saldo del alumno</span>
+
+            <span>
+                ${{ "%.2f"|format(
+                    (student.final_price|float)
+                    -
+                    (total_paid_student|float)
+                ) }}
+            </span>
+
+        </div>
+
+    </div>
+
+    <!-- PIE -->
+
+    <div class="gracias">
+
+        Gracias por confiar en<br>
+
+        <b>DMS Sublimaciones</b>
+
+    </div>
+
+</div>
+
+</body>
+</html>

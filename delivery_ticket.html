@@ -1,0 +1,238 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<style>
+.delivery-ticket {
+    max-width: 600px;
+    margin: 20px auto;
+    background: white;
+    padding: 30px;
+    border-radius: 15px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.10);
+}
+
+.delivery-ticket .header {
+    text-align: center;
+    border-bottom: 2px solid #222;
+    padding-bottom: 15px;
+    margin-bottom: 20px;
+}
+
+.delivery-ticket .logo {
+    max-width: 150px;
+    margin-bottom: 10px;
+}
+
+.delivery-ticket .header h2 {
+    margin: 5px 0;
+}
+
+.entregado {
+    text-align: center;
+    background: #e8f7ed;
+    padding: 15px;
+    font-size: 20px;
+    font-weight: bold;
+    border-radius: 10px;
+    margin-bottom: 20px;
+}
+
+.fila {
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 10px 0;
+    border-bottom: 1px solid #ddd;
+}
+
+.pago-final {
+    margin: 20px 0;
+    padding: 18px;
+    text-align: center;
+    border: 2px solid #222;
+    border-radius: 10px;
+}
+
+.pago-final small {
+    display: block;
+    margin-bottom: 8px;
+}
+
+.pago-final strong {
+    display: block;
+    font-size: 28px;
+}
+
+.saldo-cero {
+    margin-top: 20px;
+    padding: 15px;
+    text-align: center;
+    font-size: 20px;
+    font-weight: bold;
+    background: #e8f7ed;
+    border-radius: 10px;
+}
+
+.gracias {
+    text-align: center;
+    margin-top: 25px;
+    line-height: 1.5;
+}
+
+.acciones-ticket {
+    max-width: 600px;
+    margin: 20px auto;
+    text-align: center;
+}
+
+.acciones-ticket .btn {
+    display: inline-block;
+    margin: 5px;
+}
+
+.btn-whatsapp {
+    display: inline-block;
+    margin: 5px;
+    padding: 12px 18px;
+    border-radius: 8px;
+    text-decoration: none;
+    font-weight: bold;
+    background: #25D366;
+    color: white !important;
+    border: none;
+    cursor: pointer;
+}
+
+@media print {
+    .acciones-ticket,
+    .sidebar,
+    nav {
+        display: none !important;
+    }
+
+    .delivery-ticket {
+        box-shadow: none;
+        margin: 0 auto;
+        padding: 10px;
+    }
+}
+</style>
+
+<div class="acciones-ticket">
+
+    <button class="btn" onclick="window.print()">
+        🖨 Imprimir comprobante
+    </button>
+
+    {% if order['client_phone'] %}
+    <a
+        class="btn-whatsapp"
+        target="_blank"
+        href="https://wa.me/{{ order['client_phone'] | replace(' ', '') | replace('-', '') | replace('+', '') | replace('(', '') | replace(')', '') }}?text={{ (
+            'Hola ' ~ (order['client_name'] or 'cliente') ~ ' 👋\n\n'
+            ~ 'Te confirmamos la ENTREGA de tu pedido ' ~ order['code'] ~ ' ✅\n\n'
+            ~ '📅 Fecha de entrega: ' ~ delivery_date ~ '\n'
+            ~ '💰 Saldo original: $' ~ ('%.2f'|format(original_balance)) ~ '\n'
+            ~ '📈 Recargo por demora: $' ~ ('%.2f'|format(surcharge)) ~ '\n'
+            ~ '💵 Pago final recibido: $' ~ ('%.2f'|format(final_payment)) ~ '\n'
+            ~ '💳 Forma de pago: ' ~ payment_method ~ '\n\n'
+            ~ '✅ SALDO PENDIENTE: $0.00\n\n'
+            ~ 'Pedido recibido y cancelado en su totalidad.\n\n'
+            ~ '¡Muchas gracias por confiar en DMS Sublimaciones! ❤️'
+        ) | urlencode }}"
+    >
+        📱 Avisar entrega por WhatsApp
+    </a>
+    {% endif %}
+
+    <a href="/orders" class="btn">
+        ⬅ Volver a pedidos
+    </a>
+
+</div>
+
+<div class="delivery-ticket">
+
+    <div class="header">
+        <img
+            src="{{ url_for('static', filename='logo.png') }}"
+            class="logo"
+            alt="DMS Sublimaciones"
+        >
+
+        <h2>DMS Sublimaciones</h2>
+        <p>COMPROBANTE DE ENTREGA</p>
+        <p>Pedido <b>{{ order['code'] }}</b></p>
+    </div>
+
+    <div class="entregado">
+        ✅ PEDIDO ENTREGADO
+    </div>
+
+    <div class="fila">
+        <span>Cliente</span>
+        <span>{{ order['client_name'] or '-' }}</span>
+    </div>
+
+    {% if order.get('client_dni_cuit') %}
+    <div class="fila">
+        <span>DNI / CUIT</span>
+        <span>{{ order['client_dni_cuit'] }}</span>
+    </div>
+    {% endif %}
+
+    <div class="fila">
+        <span>Fecha de entrega</span>
+        <span>{{ delivery_date }}</span>
+    </div>
+
+    <div class="fila">
+        <span>Total original del pedido</span>
+        <span>${{ "%.2f"|format(total) }}</span>
+    </div>
+
+    <div class="fila">
+        <span>Pagado anteriormente</span>
+        <span>${{ "%.2f"|format(paid_before) }}</span>
+    </div>
+
+    <div class="fila">
+        <span>Saldo original pendiente</span>
+        <span>${{ "%.2f"|format(original_balance) }}</span>
+    </div>
+
+    <div class="fila">
+        <span>Recargo por demora</span>
+        <span>${{ "%.2f"|format(surcharge) }}</span>
+    </div>
+
+    <div class="fila">
+        <b>Total a cobrar al entregar</b>
+        <b>${{ "%.2f"|format(total_due) }}</b>
+    </div>
+
+    <div class="pago-final">
+        <small>TOTAL ABONADO AL ENTREGAR</small>
+        <strong>${{ "%.2f"|format(final_payment) }}</strong>
+    </div>
+
+    <div class="fila">
+        <span>Forma de pago</span>
+        <span>{{ payment_method }}</span>
+    </div>
+
+    <div class="saldo-cero">
+        ✅ SALDO PENDIENTE: $0.00
+    </div>
+
+    <div class="gracias">
+        Pedido recibido y cancelado en su totalidad.<br><br>
+        Gracias por confiar en<br>
+        <b>DMS Sublimaciones</b>
+    </div>
+
+</div>
+
+{% endblock %}

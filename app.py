@@ -2799,7 +2799,7 @@ def egresaditos_print_list(oid):
 @app.route('/egresaditos/<int:oid>/print-payments')
 @login_required
 def egresaditos_print_payments(oid):
-    """Imprime el detalle de pagos de todos los alumnos del pedido."""
+    """Listado imprimible con el detalle de pagos de todos los alumnos."""
     con = db()
     order = con.execute(
         "SELECT * FROM orders WHERE id=? AND order_module='Egresaditos'",
@@ -2824,36 +2824,50 @@ def egresaditos_print_payments(oid):
     ).fetchall()
     con.close()
 
-    installment_numbers = {int(r['installment_number']) for r in installments if r['installment_number'] is not None}
-    installment_numbers.update(
+    installment_numbers = sorted({
+        int(r['installment_number']) for r in installments
+        if r['installment_number'] is not None and int(r['installment_number']) > 0
+    } | {
         int(r['installment_number']) for r in payments
-        if r['payment_type'] == 'installment' and r['installment_number'] is not None
-    )
-    installment_numbers = sorted(installment_numbers)
-
+        if r['installment_number'] is not None and int(r['installment_number']) > 0
+    })
+    due_dates = {
+        int(r['installment_number']): (r['due_date'] or '')
+        for r in installments if r['installment_number'] is not None
+    }
     by_student = {}
-    for payment in payments:
-        by_student.setdefault(payment['student_id'], []).append(payment)
+    for p in payments:
+        by_student.setdefault(p['student_id'], []).append(p)
 
     rows = []
-    for student in students:
+    total_contract = total_paid = total_balance = 0.0
+    for index, student in enumerate(students, 1):
         student_payments = by_student.get(student['id'], [])
+        reservation = [p for p in student_payments
+                       if str(p['payment_type'] or '').strip().lower() == 'reserva'
+                       or (int(p['installment_number'] or 0) == 0)]
         cells = {}
-        for payment in student_payments:
-            if payment['payment_type'] == 'reservation':
-                key = 'reservation'
-            elif payment['payment_type'] == 'installment' and payment['installment_number'] is not None:
-                key = int(payment['installment_number'])
-            else:
-                key = 'other'
-            cells.setdefault(key, []).append(payment)
+        for n in installment_numbers:
+            cells[n] = [p for p in student_payments
+                        if int(p['installment_number'] or 0) == n]
+        reservation_amount = sum(float(p['amount'] or 0) for p in reservation)
         paid = sum(float(p['amount'] or 0) for p in student_payments)
-        total = float(student['final_price'] or 0)
-        rows.append({'student': student, 'cells': cells, 'paid': paid, 'balance': max(total-paid, 0)})
+        contract = float(student['final_price'] or 0)
+        balance = max(contract - paid, 0)
+        total_contract += contract
+        total_paid += paid
+        total_balance += balance
+        rows.append({
+            'number': index, 'student': student, 'reservation': reservation,
+            'reservation_amount': reservation_amount, 'cells': cells,
+            'paid': paid, 'balance': balance
+        })
 
     return render_template(
-        'print_egresaditos_payments.html', order=order, rows=rows,
-        installment_numbers=installment_numbers,
+        'print_egresaditos_payments.html',
+        order=order, rows=rows, installment_numbers=installment_numbers,
+        due_dates=due_dates, total_contract=total_contract,
+        total_paid=total_paid, total_balance=total_balance,
         printed_at=datetime.datetime.now().strftime('%d/%m/%Y %H:%M')
     )
 
