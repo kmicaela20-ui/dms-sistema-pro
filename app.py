@@ -2796,6 +2796,68 @@ def egresaditos_print_list(oid):
     )
 
 
+@app.route('/egresaditos/<int:oid>/print-payments')
+@login_required
+def egresaditos_print_payments(oid):
+    """Imprime el detalle de pagos de todos los alumnos del pedido."""
+    con = db()
+    order = con.execute(
+        "SELECT * FROM orders WHERE id=? AND order_module='Egresaditos'",
+        (oid,)
+    ).fetchone()
+    if not order:
+        con.close()
+        flash('No se encontró el pedido de Egresaditos.')
+        return redirect('/orders')
+
+    students = con.execute(
+        "SELECT * FROM egresaditos_students WHERE order_id=? ORDER BY student_name, id",
+        (oid,)
+    ).fetchall()
+    installments = con.execute(
+        "SELECT installment_number, due_date FROM egresaditos_installments WHERE order_id=? ORDER BY installment_number",
+        (oid,)
+    ).fetchall()
+    payments = con.execute(
+        "SELECT * FROM egresaditos_payments WHERE order_id=? ORDER BY payment_date, id",
+        (oid,)
+    ).fetchall()
+    con.close()
+
+    installment_numbers = {int(r['installment_number']) for r in installments if r['installment_number'] is not None}
+    installment_numbers.update(
+        int(r['installment_number']) for r in payments
+        if r['payment_type'] == 'installment' and r['installment_number'] is not None
+    )
+    installment_numbers = sorted(installment_numbers)
+
+    by_student = {}
+    for payment in payments:
+        by_student.setdefault(payment['student_id'], []).append(payment)
+
+    rows = []
+    for student in students:
+        student_payments = by_student.get(student['id'], [])
+        cells = {}
+        for payment in student_payments:
+            if payment['payment_type'] == 'reservation':
+                key = 'reservation'
+            elif payment['payment_type'] == 'installment' and payment['installment_number'] is not None:
+                key = int(payment['installment_number'])
+            else:
+                key = 'other'
+            cells.setdefault(key, []).append(payment)
+        paid = sum(float(p['amount'] or 0) for p in student_payments)
+        total = float(student['final_price'] or 0)
+        rows.append({'student': student, 'cells': cells, 'paid': paid, 'balance': max(total-paid, 0)})
+
+    return render_template(
+        'print_egresaditos_payments.html', order=order, rows=rows,
+        installment_numbers=installment_numbers,
+        printed_at=datetime.datetime.now().strftime('%d/%m/%Y %H:%M')
+    )
+
+
 @app.route(
     '/egresaditos/<int:oid>/student/<int:student_id>/workshop-update',
     methods=['POST']
